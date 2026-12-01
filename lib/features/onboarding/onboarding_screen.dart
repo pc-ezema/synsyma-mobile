@@ -25,11 +25,6 @@ const _slides = [
     'Every professional on Synsyma is carefully screened and verified, giving you peace of mind with every service you book.',
     'assets/images/onboarding_2.png',
   ),
-  _Slide(
-    'Retainership',
-    'Synsyma uses AI technology to manage your existing domestic staffs for higher productivity and efficiency.',
-    'assets/images/onboarding_3.png',
-  ),
 ];
 
 class OnboardingScreen extends ConsumerStatefulWidget {
@@ -39,10 +34,18 @@ class OnboardingScreen extends ConsumerStatefulWidget {
   ConsumerState<OnboardingScreen> createState() => _OnboardingScreenState();
 }
 
-class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
+class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
+    with SingleTickerProviderStateMixin {
   // Each page is 79% of the width, so the neighbouring cards peek in at the edges.
   final _controller = PageController(viewportFraction: 0.79);
   double _page = 0;
+
+  // Slow up-and-down float for the centred character (0 -> 1 -> 0, forever).
+  late final AnimationController _bob = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2400),
+  );
+  late final Animation<double> _bobCurve = CurvedAnimation(parent: _bob, curve: Curves.easeInOut);
 
   @override
   void initState() {
@@ -54,7 +57,19 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Respect the phone's "reduce motion" setting.
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _bob.stop();
+    } else if (!_bob.isAnimating) {
+      _bob.repeat(reverse: true);
+    }
+  }
+
+  @override
   void dispose() {
+    _bob.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -102,6 +117,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                             delta: (_page - i).abs().clamp(0.0, 1.0),
                             height: h,
                             overflow: overflow,
+                            bob: _bobCurve,
                           ),
                         ),
                       ),
@@ -109,7 +125,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       SizedBox(
                         height: textH,
                         child: AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 250),
+                          duration: const Duration(milliseconds: 350),
+                          transitionBuilder: (child, anim) => FadeTransition(
+                            opacity: anim,
+                            child: SlideTransition(
+                              position: Tween(begin: const Offset(0, 0.15), end: Offset.zero).animate(anim),
+                              child: child,
+                            ),
+                          ),
                           child: Padding(
                             key: ValueKey(slide.title),
                             padding: const EdgeInsets.symmetric(horizontal: 32),
@@ -145,7 +168,15 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                           ),
                         ),
                       ),
-                      Padding(
+                      TweenAnimationBuilder<double>(
+                        tween: Tween(begin: 0, end: 1),
+                        duration: const Duration(milliseconds: 700),
+                        curve: Curves.easeOutCubic,
+                        builder: (context, v, child) => Opacity(
+                          opacity: v,
+                          child: Transform.translate(offset: Offset(0, 24 * (1 - v)), child: child),
+                        ),
+                        child: Padding(
                         padding: const EdgeInsets.fromLTRB(20, 0, 20, 36),
                         child: Row(
                           children: [
@@ -184,6 +215,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                           ],
                         ),
                       ),
+                      ),
                     ],
                   );
                 },
@@ -204,12 +236,14 @@ class _CardPage extends StatelessWidget {
     required this.delta,
     required this.height,
     required this.overflow,
+    required this.bob,
   });
 
   final _Slide slide;
   final double delta; // 0 = centred, 1 = fully off to the side
   final double height;
   final double overflow;
+  final Animation<double> bob;
 
   @override
   Widget build(BuildContext context) {
@@ -247,14 +281,22 @@ class _CardPage extends StatelessWidget {
                 top: -overflow,
                 child: Opacity(
                   opacity: 1 - delta,
-                  child: Image.asset(
+                  child: AnimatedBuilder(
+                    animation: bob,
+                    // Floats up to 7px while centred, settles as it slides away.
+                    builder: (context, child) => Transform.translate(
+                      offset: Offset(0, -7 * bob.value * (1 - delta)),
+                      child: child,
+                    ),
+                    child: Image.asset(
                     slide.image,
-                    fit: BoxFit.cover,
+                    fit: BoxFit.contain,
                     alignment: Alignment.bottomCenter,
                     excludeFromSemantics: true,
                     errorBuilder: (_, __, ___) => const Center(
                       child: Icon(Icons.person_outline, size: 64, color: AppColors.blueDark),
                     ),
+                  ),
                   ),
                 ),
               ),

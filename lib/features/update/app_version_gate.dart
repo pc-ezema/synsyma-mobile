@@ -1,5 +1,5 @@
-import 'dart:io' show Platform;
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -9,7 +9,8 @@ import '../../core/theme/app_theme.dart';
 
 /// The installed version (e.g. "1.0.3"), set once in main() from package_info_plus.
 String kAppVersion = '0.0.0';
-String get kAppPlatform => Platform.isIOS ? 'ios' : 'android';
+/// 'ios', 'android' or 'web'. (dart:io's Platform throws on the web, so this uses Flutter's own check.)
+String get kAppPlatform => kIsWeb ? 'web' : (defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android');
 
 class VersionStatus {
   const VersionStatus({this.force = false, this.soft = false, this.storeUrl, this.message, this.latest});
@@ -49,6 +50,7 @@ final forceUpdateFlagProvider = NotifierProvider<ForceUpdateFlag, bool>(ForceUpd
 
 /// If the check fails (offline, server down) nobody is locked out.
 final versionStatusProvider = FutureProvider<VersionStatus>((ref) async {
+  if (kIsWeb) return const VersionStatus(); // no store and no installed build on the web: nothing to check
   try {
     final res = await ref.watch(dioProvider).get<dynamic>(
       '/app/version',

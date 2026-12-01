@@ -2,12 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/sub_page.dart';
 import '../home/main_tab.dart';
 import '../profile/profile_controller.dart';
 import 'support_contact.dart';
+
+import 'social_link.dart';
 
 /// Help & Feedback. Route: /help
 /// Phone numbers and emails come from the admin dashboard. WhatsApp is the floating button.
@@ -27,6 +30,7 @@ class HelpScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final contacts = ref.watch(supportContactsProvider);
+    final socials = ref.watch(socialLinksProvider).value ?? const <SocialLink>[];
     final firstName = (ref.watch(profileProvider).value?.fullName ?? '').trim().split(' ').first;
 
     final all = contacts.value ?? const <SupportContact>[];
@@ -109,6 +113,21 @@ class HelpScreen extends ConsumerWidget {
                 ]),
               ],
             ],
+            if (socials.isNotEmpty) ...[
+              const _Heading('Follow us'),
+              _Card(children: [
+                for (final s in socials)
+                  _Row(
+                    leading: FaIcon(s.icon, size: 18, color: AppColors.navy),
+                    title: s.title,
+                    subtitle: s.title == s.platform ? null : s.platform,
+                    onTap: () {
+                      final uri = Uri.tryParse(s.url);
+                      if (uri != null) _open(context, uri, 'Could not open the link.');
+                    },
+                  ),
+              ]),
+            ],
             if (whatsappButton != null) const SizedBox(height: 70), // room so the button never covers the last row
           ],
         ),
@@ -159,8 +178,9 @@ class _Card extends StatelessWidget {
 }
 
 class _Row extends StatelessWidget {
-  const _Row({required this.icon, required this.title, required this.onTap, this.subtitle});
-  final IconData icon;
+  const _Row({this.icon, this.leading, required this.title, required this.onTap, this.subtitle});
+  final IconData? icon;
+  final Widget? leading; // pass a FaIcon here for Font Awesome icons
   final String title;
   final String? subtitle;
   final VoidCallback onTap;
@@ -175,8 +195,9 @@ class _Row extends StatelessWidget {
             Container(
               width: 40,
               height: 40,
+              alignment: Alignment.center,
               decoration: BoxDecoration(color: const Color(0xFFE7E9EF), borderRadius: BorderRadius.circular(10)),
-              child: Icon(icon, size: 20, color: AppColors.navy),
+              child: leading ?? Icon(icon, size: 20, color: AppColors.navy),
             ),
             const SizedBox(width: 14),
             Expanded(

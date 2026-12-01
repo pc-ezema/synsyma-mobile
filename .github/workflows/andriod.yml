@@ -1,15 +1,20 @@
-name: Build Andriod
+name: Build Android
 
 on:
   workflow_dispatch:
   push:
     branches: [dev, prod]
+    paths-ignore:
+      - 'ios/**'
+      - '.github/workflows/ios.yml'
 
 jobs:
   android:
     runs-on: ubuntu-latest
     environment: ${{ github.ref_name == 'prod' && 'production' || 'development' }}
     concurrency: build-mobile-${{ github.ref_name }}
+    env:
+      ENV_FILE: ${{ github.ref_name == 'prod' && 'env/prod.json' || 'env/dev.json' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -24,58 +29,63 @@ jobs:
           cache: true
 
       - run: flutter pub get
+
       - name: Add Firebase config
-        run: echo "${{ secrets.GOOGLE_SERVICES_BASE64 }}" | base64 -d > android/app/google-services.json
+        env:
+          GOOGLE_SERVICES_B64: ${{ secrets.GOOGLE_SERVICES_BASE64 }}
+        run: echo "$GOOGLE_SERVICES_B64" | base64 -d > android/app/google-services.json
+
       - run: flutter analyze --no-fatal-infos
 
-      # ---- DIAGNOSTIC: what does CI see? ----
-      - name: Debug env file
+      # Every build needs a higher versionCode than the last one Google has seen.
+      - name: Build number
+        run: echo "BUILD_NUMBER=$(( ${{ github.run_number }} + 100 ))" >> "$GITHUB_ENV"
+
+      - name: Set up signing
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PW: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_PW: ${{ secrets.KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: |
-          echo "=== pwd ===" && pwd
-          echo "=== ls env/ ===" && ls -la env/
-          echo "=== cat env/dev.json ===" && cat env/dev.json
-          echo "=== flutter --version ===" && flutter --version
+          echo "$KEYSTORE_B64" | base64 -d > android/app/upload-keystore.jks
+          {
+            echo "storePassword=$STORE_PW"
+            echo "keyPassword=$KEY_PW"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "storeFile=upload-keystore.jks"
+          } > android/key.properties
 
-      # dev branch: unsigned APK
-      - name: Build dev APK
+      - name: Build signed bundle
+        run: flutter build appbundle --release --dart-define-from-file=${{ env.ENV_FILE }} --build-number=${{ env.BUILD_NUMBER }}
+
+      # dev only: a signed APK you can install straight onto a phone, no Play Store needed
+      - name: Build APK (dev)
         if: github.ref_name == 'dev'
-        run: flutter build apk --release --dart-define-from-file=env/dev.json --build-number=${{ github.run_number }}
+        run: flutter build apk --release --dart-define-from-file=${{ env.ENV_FILE }} --build-number=${{ env.BUILD_NUMBER }}
 
-      - name: Show what the built APK is allowed to do
-        if: github.ref_name == 'dev'
-        run: |
-          AAPT="$(ls -d $ANDROID_HOME/build-tools/*/ | sort -V | tail -1)aapt"
-          ls -la build/app/outputs/flutter-apk/
-          "$AAPT" dump permissions build/app/outputs/flutter-apk/app-release.apk
-          echo "=== main manifest in the repo ==="
-          cat android/app/src/main/AndroidManifest.xml
+      - name: Upload bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: synsyma-${{ github.ref_name }}-aab
+          path: build/app/outputs/bundle/release/app-release.aab
 
-      - name: Upload dev APK
+      - name: Upload APK (dev)
         if: github.ref_name == 'dev'
         uses: actions/upload-artifact@v4
         with:
           name: synsyma-dev-apk
           path: build/app/outputs/flutter-apk/app-release.apk
 
-      # prod branch: signed bundle for Google Play
-      - name: Set up signing
-        if: github.ref_name == 'prod'
-        run: |
-          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > android/app/upload-keystore.jks
-          cat > android/key.properties <<EOF
-          storePassword=${{ secrets.KEYSTORE_PASSWORD }}
-          keyPassword=${{ secrets.KEY_PASSWORD }}
-          keyAlias=${{ secrets.KEY_ALIAS }}
-          storeFile=upload-keystore.jks
-          EOF
-
-      - name: Build prod bundle
-        if: github.ref_name == 'prod'
-        run: flutter build appbundle --release --dart-define-from-file=env/prod.json --build-number=${{ github.run_number }}
-
-      - name: Upload prod bundle
-        if: github.ref_name == 'prod'
-        uses: actions/upload-artifact@v4
+      - name: Publish to Google Play
+        uses: r0adkll/upload-google-play@v1
         with:
-          name: synsyma-prod-aab
-          path: build/app/outputs/bundle/release/app-release.aab
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.synsyma.app
+          releaseFiles: build/app/outputs/bundle/release/app-release.aab
+          track: ${{ github.ref_name == 'prod' && 'production' || 'internal' }}
+          status: ${{ github.ref_name == 'prod' && 'draft' || 'completed' }}
+
+      - name: Remove signing files
+        if: always()
+        run: rm -f android/app/upload-keystore.jks android/key.properties
