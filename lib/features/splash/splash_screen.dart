@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/network/api_client.dart';
-import '../../core/theme/app_theme.dart';
 import '../../core/widgets/brand_background.dart';
 import '../auth/auth_controller.dart';
 import '../onboarding/onboarding_screen.dart';
@@ -79,20 +78,19 @@ class _LogoTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 122,
-      height: 122,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.logoTile,
-        borderRadius: BorderRadius.circular(28),
-      ),
-      // Use your logo without its own background tile (transparent PNG).
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(28),
       child: Image.asset(
         'assets/images/logo.png',
-        fit: BoxFit.contain,
-        errorBuilder: (_, __, ___) => const Center(
-          child: Text(
+        width: 122,
+        height: 122,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => Container(
+          width: 122,
+          height: 122,
+          color: const Color(0xFF011751),
+          alignment: Alignment.center,
+          child: const Text(
             'Synsyma',
             style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
           ),
