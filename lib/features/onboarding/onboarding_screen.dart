@@ -10,10 +10,11 @@ import '../../core/widgets/brand_background.dart';
 const onboardingSeenKey = 'onboarding_seen';
 
 class _Slide {
-  const _Slide(this.title, this.body, this.image);
+  const _Slide(this.title, this.body, this.image, {this.scale = 1});
   final String title;
   final String body;
   final String image;
+  final double scale;
 }
 
 const _slides = [
@@ -26,6 +27,7 @@ const _slides = [
     'Book A Service',
     'Every professional on Synsyma is carefully screened and verified, giving you peace of mind with every service you book.',
     'assets/images/onboarding_2.png',
+    scale: 1.25,
   ),
 ];
 
@@ -321,15 +323,19 @@ class _CardPage extends StatelessWidget {
                       offset: Offset(0, -7 * bob.value * (1 - delta)),
                       child: child,
                     ),
-                    child: Image.asset(
-                    slide.image,
-                    fit: BoxFit.contain,
-                    alignment: Alignment.bottomCenter,
-                    excludeFromSemantics: true,
-                    errorBuilder: (_, __, ___) => const Center(
-                      child: Icon(Icons.person_outline, size: 64, color: AppColors.blueDark),
+                    child: Transform.scale(
+                      scale: slide.scale,
+                      alignment: Alignment.bottomCenter,
+                      child: Image.asset(
+                        slide.image,
+                        fit: BoxFit.contain,
+                        alignment: Alignment.bottomCenter,
+                        excludeFromSemantics: true,
+                        errorBuilder: (_, __, ___) => const Center(
+                          child: Icon(Icons.person_outline, size: 64, color: AppColors.blueDark),
+                        ),
+                      ),
                     ),
-                  ),
                   ),
                 ),
               ),
