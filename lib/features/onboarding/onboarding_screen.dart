@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -47,6 +49,29 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
   );
   late final Animation<double> _bobCurve = CurvedAnimation(parent: _bob, curve: Curves.easeInOut);
 
+  // Auto-advance the carousel every few seconds (paused while the user touches it).
+  static const _autoInterval = Duration(seconds: 4);
+  Timer? _autoTimer;
+
+  void _startAutoSlide() {
+    _autoTimer?.cancel();
+    if (_slides.length < 2 || MediaQuery.disableAnimationsOf(context)) return;
+    _autoTimer = Timer.periodic(_autoInterval, (_) => _nextSlide());
+  }
+
+  void _stopAutoSlide() => _autoTimer?.cancel();
+
+  void _nextSlide() {
+    if (!mounted || !_controller.hasClients) return;
+    final current = (_controller.page ?? 0).round();
+    final next = (current + 1) % _slides.length; // loops back to the first slide
+    _controller.animateToPage(
+      next,
+      duration: const Duration(milliseconds: 600),
+      curve: Curves.easeInOutCubic,
+    );
+  }
+
   @override
   void initState() {
     super.initState();
@@ -65,10 +90,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
     } else if (!_bob.isAnimating) {
       _bob.repeat(reverse: true);
     }
+    _startAutoSlide(); // also re-checks "reduce motion"
   }
 
   @override
   void dispose() {
+    _autoTimer?.cancel();
     _bob.dispose();
     _controller.dispose();
     super.dispose();
@@ -109,15 +136,21 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
                             children: [
                       SizedBox(
                         height: h,
-                        child: PageView.builder(
-                          controller: _controller,
-                          itemCount: _slides.length,
-                          itemBuilder: (context, i) => _CardPage(
-                            slide: _slides[i],
-                            delta: (_page - i).abs().clamp(0.0, 1.0),
-                            height: h,
-                            overflow: overflow,
-                            bob: _bobCurve,
+                        child: Listener(
+                          // Finger down → pause; finger up → start counting again from zero
+                          onPointerDown: (_) => _stopAutoSlide(),
+                          onPointerUp: (_) => _startAutoSlide(),
+                          onPointerCancel: (_) => _startAutoSlide(),
+                          child: PageView.builder(
+                            controller: _controller,
+                            itemCount: _slides.length,
+                            itemBuilder: (context, i) => _CardPage(
+                              slide: _slides[i],
+                              delta: (_page - i).abs().clamp(0.0, 1.0),
+                              height: h,
+                              overflow: overflow,
+                              bob: _bobCurve,
+                            ),
                           ),
                         ),
                       ),
