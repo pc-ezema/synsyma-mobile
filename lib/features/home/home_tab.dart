@@ -12,6 +12,7 @@ import '../notifications/notification_bell.dart';
 import 'home_repository.dart';
 import 'home_sections.dart';
 import 'home_more_sections.dart';
+import 'before_after_section.dart';
 
 class HomeTab extends ConsumerWidget {
   const HomeTab({super.key});
@@ -29,6 +30,7 @@ class HomeTab extends ConsumerWidget {
           onRefresh: () async {
             ref.invalidate(popularServicesProvider);
             ref.invalidate(homeSummaryProvider);
+            ref.invalidate(beforeAfterProvider);
             try {
               await ref.read(homeSummaryProvider.future);
             } catch (_) {
@@ -139,6 +141,7 @@ class HomeTab extends ConsumerWidget {
               const MostBookedRow(),
               const BookAgainRow(), // only once they have had a job done
               const TodoBundles(), // new: themed bundles
+              const BeforeAfterSection(), // Our Work: before and after photos
               const HowItWorks(), // only for new customers
               const WhySynsyma(), // new: trust cards
               const UrgentCard(), // new: urgent job banner

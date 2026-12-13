@@ -4,6 +4,7 @@ import '../../core/network/api_client.dart';
 import '../../core/network/api_error.dart';
 import '../booking/booking_models.dart';
 import '../catalog/catalog_models.dart';
+import 'before_after_section.dart';
 
 /// Something waiting on the customer: pay, accept a quote, or rate a finished job.
 class HomeAction {
@@ -72,11 +73,17 @@ class HomeRepository {
   Future<HomeSummary> summary() async => HomeSummary.fromJson(Map<String, dynamic>.from(await _get('/users/home') as Map));
 
   /// IMPORTANT: use the same prefix your catalog_repository.dart uses for '/services'.
+    /// IMPORTANT: use the same prefix your catalog_repository.dart uses for '/services'.
   Future<List<ServiceCard>> popular() async {
     final data = await _get('/users/services/popular');
     return (data is List ? data : const []).map((e) => ServiceCard.fromJson(Map<String, dynamic>.from(e as Map))).toList();
   }
-}
+
+  Future<List<BeforeAfterItem>> beforeAfter() async {
+    final data = await _get('/users/our-work');
+    return (data is List ? data : const []).map((e) => BeforeAfterItem.fromJson(Map<String, dynamic>.from(e as Map))).toList();
+  }
+} // the class closes here
 
 final homeSummaryProvider = FutureProvider.autoDispose<HomeSummary>((ref) => ref.watch(homeRepositoryProvider).summary());
 

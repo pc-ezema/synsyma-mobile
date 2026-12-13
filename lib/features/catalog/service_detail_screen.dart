@@ -156,7 +156,7 @@ class _Hero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 230,
+      height: 260,
       child: Stack(
         fit: StackFit.expand,
         children: [
@@ -164,7 +164,7 @@ class _Hero extends StatelessWidget {
             Container(
               color: const Color(0xFFE6F0FE),
               // top space keeps the image below the back and chat buttons
-              padding: EdgeInsets.fromLTRB(24, MediaQuery.paddingOf(context).top + 60, 24, 16),
+              padding: EdgeInsets.fromLTRB(80, MediaQuery.paddingOf(context).top + 12, 80, 20),
               child: CachedNetworkImage(
                 imageUrl: service.imageUrl!,
                 fit: BoxFit.contain,
