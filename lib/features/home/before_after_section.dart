@@ -32,22 +32,75 @@ class BeforeAfterSection extends ConsumerWidget {
     if (items.isEmpty) return const SizedBox.shrink();
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 22),
+      padding: const EdgeInsets.only(bottom: 4), // small: the next section adds its own space
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Before and after', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Colors.black)),
+        const Text('Our Work', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Colors.black)),
         const SizedBox(height: 10),
-        SizedBox(
-          height: 200,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            clipBehavior: Clip.none,
-            itemCount: items.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 12),
-            itemBuilder: (_, i) => _Card(item: items[i]),
-          ),
-        ),
+        _SwipeRow(items: items),
       ]),
     );
+  }
+}
+
+/// The sideways row, with a peek of the next card and a small position bar.
+class _SwipeRow extends StatefulWidget {
+  const _SwipeRow({required this.items});
+  final List<BeforeAfterItem> items;
+
+  @override
+  State<_SwipeRow> createState() => _SwipeRowState();
+}
+
+class _SwipeRowState extends State<_SwipeRow> {
+  final _controller = ScrollController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final items = widget.items;
+    final canSwipe = items.length > 2;
+
+    return LayoutBuilder(builder: (context, box) {
+      // With more than 2, make cards slightly narrower so the third one peeks in.
+      final width = canSwipe ? (box.maxWidth - 24) / 2.2 : (box.maxWidth - 12) / 2;
+      return Column(children: [
+        SizedBox(
+          height: width / 0.62, // smaller number = taller cards
+          child: ListView.separated(
+            controller: _controller,
+            scrollDirection: Axis.horizontal,
+            itemCount: items.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 12),
+            itemBuilder: (_, i) => SizedBox(width: width, child: _Card(item: items[i])),
+          ),
+        ),
+        if (canSwipe) ...[
+          const SizedBox(height: 10),
+          AnimatedBuilder(
+            animation: _controller,
+            builder: (_, __) {
+              var progress = 0.0;
+              if (_controller.hasClients && _controller.position.hasContentDimensions) {
+                final max = _controller.position.maxScrollExtent;
+                if (max > 0) progress = (_controller.offset / max).clamp(0.0, 1.0);
+              }
+              return Container(
+                width: 48,
+                height: 4,
+                alignment: Alignment(progress * 2 - 1, 0), // -1 is left, 1 is right
+                decoration: BoxDecoration(color: const Color(0xFFD5DAE3), borderRadius: BorderRadius.circular(2)),
+                child: Container(width: 20, height: 4, decoration: BoxDecoration(color: AppColors.blueDark, borderRadius: BorderRadius.circular(2))),
+              );
+            },
+          ),
+        ],
+      ]);
+    });
   }
 }
 
@@ -57,9 +110,7 @@ class _Card extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: 290,
-      child: Material(
+    return Material(
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
         clipBehavior: Clip.antiAlias,
@@ -67,9 +118,9 @@ class _Card extends StatelessWidget {
           onTap: item.serviceId == null ? null : () => context.push('/service/${item.serviceId}'),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(
-              child: Row(children: [
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Expanded(child: _Photo(url: item.beforeUrl, label: 'Before')),
-                const SizedBox(width: 2),
+                const SizedBox(height: 2),
                 Expanded(child: _Photo(url: item.afterUrl, label: 'After')),
               ]),
             ),
@@ -79,7 +130,6 @@ class _Card extends StatelessWidget {
             ),
           ]),
         ),
-      ),
     );
   }
 }
