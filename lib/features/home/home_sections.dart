@@ -185,9 +185,18 @@ class _ServiceTile extends StatelessWidget {
                 child: imageUrl != null
                     ? CachedNetworkImage(
                         imageUrl: imageUrl!,
-                        fit: BoxFit.cover,
                         memCacheWidth: 450, // decode at about the size shown (144 px at 3x)
                         fadeInDuration: const Duration(milliseconds: 150),
+                        // Padding + contain: the whole picture shows, with space around it.
+                        imageBuilder: (_, image) => Padding(
+                          padding: const EdgeInsets.fromLTRB(12, 12, 12, 2),
+                          child: Image(
+                            image: image,
+                            width: double.infinity,
+                            height: double.infinity,
+                            fit: BoxFit.contain,
+                          ),
+                        ),
                         placeholder: (_, __) => Container(color: const Color(0xFFE6F0FE)), // soft box while loading
                         errorWidget: (_, __, ___) => placeholder(),
                       )

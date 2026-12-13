@@ -123,10 +123,17 @@ class _ServiceTile extends StatelessWidget {
                 child: service.imageUrl != null
                     ? CachedNetworkImage(
                         imageUrl: service.imageUrl!,
-                        width: double.infinity,
-                        fit: BoxFit.cover,
-                        memCacheWidth: 360, // the tile is about 120 px wide, so decode small
+                        memCacheWidth: 360,
                         fadeInDuration: const Duration(milliseconds: 150),
+                        imageBuilder: (_, image) => Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+                          child: Image(
+                            image: image,
+                            width: double.infinity,
+                            height: double.infinity,
+                            fit: BoxFit.contain,
+                          ),
+                        ),
                         placeholder: (_, __) => _Placeholder(service: service),
                         errorWidget: (_, __, ___) => _Placeholder(service: service),
                       )
