@@ -257,19 +257,21 @@ class _BookServiceScreenState extends ConsumerState<BookServiceScreen> {
         child: Row(children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(12),
-            child: SizedBox(
+            child: Container(
               width: 56,
               height: 56,
+              color: const Color(0xFFE6F0FE), // same background as the service detail screen
+              padding: const EdgeInsets.all(4),
               child: s.imageUrl != null
                   ? CachedNetworkImage(
                       imageUrl: s.imageUrl!,
-                      fit: BoxFit.cover,
+                      fit: BoxFit.contain, // whole image, centred, no cropping
                       memCacheWidth: 200, // decode small: faster and lighter on memory
                       fadeInDuration: const Duration(milliseconds: 150),
-                      placeholder: (_, __) => Container(color: const Color(0xFFE9EEFB)),
-                      errorWidget: (_, __, ___) => const IconTile(Icons.home_repair_service_outlined),
+                      placeholder: (_, __) => const SizedBox.shrink(),
+                      errorWidget: (_, __, ___) => const Icon(Icons.home_repair_service_outlined, size: 24, color: AppColors.blueDark),
                     )
-                  : const IconTile(Icons.home_repair_service_outlined),
+                  : const Icon(Icons.home_repair_service_outlined, size: 24, color: AppColors.blueDark),
             ),
           ),
           const SizedBox(width: 14),

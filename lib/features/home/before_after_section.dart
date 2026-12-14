@@ -34,7 +34,7 @@ class BeforeAfterSection extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 4), // small: the next section adds its own space
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Our Work', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Colors.black)),
+        const Text('Our Works', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Colors.black)),
         const SizedBox(height: 10),
         _SwipeRow(items: items),
       ]),

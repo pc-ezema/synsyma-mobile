@@ -84,6 +84,7 @@ class InfoList extends StatelessWidget {
 }
 
 /// The service photo, with a soft icon tile when there is no photo.
+/// The whole photo is shown, centred, like on the service detail screen.
 /// Photos are cached on the phone, so they only download once.
 class BookingThumb extends StatelessWidget {
   const BookingThumb({super.key, this.url, required this.width});
@@ -97,20 +98,24 @@ class BookingThumb extends StatelessWidget {
       );
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-        width: width,
-        child: url == null
-            ? _fallback()
-            : CachedNetworkImage(
-                imageUrl: url!,
-                width: width,
-                fit: BoxFit.cover,
-                memCacheWidth: (width * MediaQuery.devicePixelRatioOf(context)).round(),
-                fadeInDuration: const Duration(milliseconds: 150),
-                placeholder: (_, __) => _fallback(),
-                errorWidget: (_, __, ___) => _fallback(),
-              ),
-      );
+  Widget build(BuildContext context) {
+    if (url == null) return _fallback();
+
+    return Container(
+      width: width,
+      color: const Color(0xFFE6F0FE),
+      padding: const EdgeInsets.all(8),
+      alignment: Alignment.center,
+      child: CachedNetworkImage(
+        imageUrl: url!,
+        fit: BoxFit.contain,
+        memCacheWidth: (width * MediaQuery.devicePixelRatioOf(context)).round(),
+        fadeInDuration: const Duration(milliseconds: 150),
+        placeholder: (_, __) => const SizedBox.shrink(),
+        errorWidget: (_, __, ___) => const Icon(Icons.home_repair_service_outlined, size: 32, color: AppColors.blueDark),
+      ),
+    );
+  }
 }
 
 class CategoryPill extends StatelessWidget {
