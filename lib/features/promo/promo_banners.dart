@@ -116,7 +116,7 @@ class _PromoBannerStripState extends ConsumerState<PromoBannerStrip> {
     // Banners come from the admin in different sizes, so the height follows the width (16:9)
     // and the photo fills it, cropped a little if needed. Upload banners at 1600 x 900.
     return LayoutBuilder(builder: (context, box) {
-      final height = (box.maxWidth * 9 / 16).clamp(170.0, 260.0);
+      final height = (box.maxWidth * 3 / 4).clamp(170.0, 260.0);
       return Column(children: [
       SizedBox(
         height: height,
