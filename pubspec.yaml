@@ -16,6 +16,7 @@ flutter_launcher_icons:
   adaptive_icon_foreground: "assets/icon/app_icon_foreground.png"
   adaptive_icon_foreground_inset: 0
   background_color_ios: "011751"
+  
 
 # iOS launch screen (replaces the placeholder image)
 flutter_native_splash:

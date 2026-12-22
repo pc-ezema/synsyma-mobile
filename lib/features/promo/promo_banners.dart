@@ -113,9 +113,13 @@ class _PromoBannerStripState extends ConsumerState<PromoBannerStrip> {
 
     final many = list.length > 1;
 
-    return Column(children: [
+    // Banners come from the admin in different sizes, so the height follows the width (16:9)
+    // and the photo fills it, cropped a little if needed. Upload banners at 1600 x 900.
+    return LayoutBuilder(builder: (context, box) {
+      final height = (box.maxWidth * 9 / 16).clamp(170.0, 260.0);
+      return Column(children: [
       SizedBox(
-        height: 150,
+        height: height,
         // Hold the slideshow while a finger is down, then carry on.
         child: Listener(
           onPointerDown: (_) => _timer?.cancel(),
@@ -161,6 +165,7 @@ class _PromoBannerStripState extends ConsumerState<PromoBannerStrip> {
         ]),
       ],
     ]);
+    });
   }
 }
 

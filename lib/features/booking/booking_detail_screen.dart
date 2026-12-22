@@ -9,6 +9,7 @@ import 'booking_models.dart';
 import 'payment_flow.dart';
 import 'booking_repository.dart';
 import 'booking_widgets.dart';
+import 'booking_photo_strip.dart';
 import 'confirm_sheet.dart';
 import 'review_sheet.dart';
 import 'problem_sheet.dart';
@@ -328,6 +329,10 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
           if (b.status == 'completed' && (b.review != null || b.canReview)) _reviewCard(b),
           const SectionLabel('Booking details'),
           _details(context, ref, b),
+          if (b.photos.isNotEmpty) ...[
+            const SectionLabel('Photos'),
+            GlassCard(padding: const EdgeInsets.all(14), child: BookingPhotoStrip(urls: b.photos)),
+          ],
           SectionLabel(b.status == 'completed' ? 'Receipt' : 'Price'),
           _price(b),
           if (b.events.isNotEmpty) ...[const SectionLabel('History'), _history(b)],

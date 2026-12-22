@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 import '../../core/network/api_error.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/sub_page.dart';
@@ -12,6 +13,7 @@ import 'booking_repository.dart';
 import 'booking_rules.dart';
 import 'payment_flow.dart';
 import 'booking_widgets.dart';
+import 'booking_photos_field.dart';
 
 /// Pick an address, a date and a time, then confirm. Route: /book/:id   (id = the chosen option's id)
 class BookServiceScreen extends ConsumerStatefulWidget {
@@ -36,6 +38,8 @@ class _BookServiceScreenState extends ConsumerState<BookServiceScreen> {
   DateTime? _slot;
   final _notes = TextEditingController();
   final _promo = TextEditingController();
+  List<XFile> _photos = []; // optional photos of the job, up to 6
+  bool _photosConfirmed = false; // the customer vouches the photos are true and current
   String? _appliedCode; // a code the server has accepted
   String? _promoError;
   bool _checkingPromo = false;
@@ -157,6 +161,8 @@ class _BookServiceScreenState extends ConsumerState<BookServiceScreen> {
             startsAt: slot,
             notes: _notes.text,
             promoCode: _appliedCode,
+            photos: _photos,
+            photosConfirmed: _photosConfirmed,
           );
       refreshBookings(ref);
 
@@ -249,7 +255,8 @@ class _BookServiceScreenState extends ConsumerState<BookServiceScreen> {
     final p = preview.value;
     final isQuote = p?.isQuote ?? option.priceLabel.toLowerCase().contains('quote');
     final slots = _date == null ? const <DateTime>[] : _slotsFor(_date!);
-    final ready = address != null && _slot != null;
+    final photosOk = _photos.isEmpty || _photosConfirmed;
+    final ready = address != null && _slot != null && photosOk;
 
     return [
       GlassCard(
@@ -327,6 +334,47 @@ class _BookServiceScreenState extends ConsumerState<BookServiceScreen> {
         ),
       const SectionLabel('Notes for the contractor (optional)'),
       TextField(controller: _notes, maxLines: 3, maxLength: 1000, decoration: _fieldDeco('Anything we should know before we arrive?')),
+      const SectionLabel('Photos of the job (optional)'),
+      GlassCard(
+        padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          BookingPhotosField(
+            photos: _photos,
+            onChanged: (v) => setState(() {
+              _photos = v;
+              if (v.isEmpty) _photosConfirmed = false;
+            }),
+          ),
+          if (_photos.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            const Divider(height: 1, color: Color(0xFFE3E6EE)),
+            InkWell(
+              onTap: () => setState(() => _photosConfirmed = !_photosConfirmed),
+              borderRadius: BorderRadius.circular(10),
+              child: Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Checkbox(
+                    value: _photosConfirmed,
+                    activeColor: AppColors.blueDark,
+                    visualDensity: VisualDensity.compact,
+                    onChanged: (v) => setState(() => _photosConfirmed = v == true),
+                  ),
+                  const Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.only(top: 9),
+                      child: Text(
+                        'I confirm these photos are current, accurate and a true representation of this job.',
+                        style: TextStyle(fontSize: 13, height: 1.4, color: Color(0xFF4A4E5A)),
+                      ),
+                    ),
+                  ),
+                ]),
+              ),
+            ),
+          ],
+        ]),
+      ),
       if (!isQuote) ...[
         const SectionLabel('Promo code'),
         GlassCard(
@@ -415,7 +463,7 @@ class _BookServiceScreenState extends ConsumerState<BookServiceScreen> {
       PrimaryButton(label: isQuote ? 'Request a quote' : 'Confirm booking', busy: _busy, onPressed: ready ? () => _confirm(option, address, isQuote) : null),
       const SizedBox(height: 8),
       Text(
-        !ready ? 'Choose an address and a start time to continue.' : isQuote ? 'Our team will reply with a price.' : (p != null && p.total <= 0) ? 'No payment needed. Your booking is confirmed straight away.' : 'You will pay securely on the next step.',
+        !ready ? (address != null && _slot != null ? 'Please confirm your photos to continue.' : 'Choose an address and a start time to continue.') : isQuote ? 'Our team will reply with a price.' : (p != null && p.total <= 0) ? 'No payment needed. Your booking is confirmed straight away.' : 'You will pay securely on the next step.',
         textAlign: TextAlign.center,
         style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280)),
       ),

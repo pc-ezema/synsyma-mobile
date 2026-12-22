@@ -294,6 +294,7 @@ class Booking {
     this.canReview = false,
     this.canEditReview = false,
     this.events = const [],
+    this.photos = const [],
   });
 
   final String id;
@@ -331,7 +332,7 @@ class Booking {
   final bool canReview; // a finished job with a contractor, not rated yet
   final bool canEditReview; // still inside the week they can change it
   final List<BookingEvent> events;
-
+  final List<String> photos; 
   bool get isQuote => priceType == 'quote';
   bool get canCancel => const ['pending_payment', 'confirmed', 'assigned', 'en_route'].contains(status);
   bool get isQuoteOpen => const ['quote_requested', 'quote_sent'].contains(status); // still waiting on a price or an answer
@@ -384,6 +385,10 @@ class Booking {
         events: ((j['events'] as List?) ?? const [])
             .map((e) => BookingEvent.fromJson(Map<String, dynamic>.from(e as Map)))
             .toList(),
+        photos: ((j['photos'] as List?) ?? const [])
+            .map((e) => (e as Map)['url'] as String)
+            .toList(),
+
       );
 }
 

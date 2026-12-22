@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/network/api_client.dart';
 import '../../core/network/api_error.dart';
 import 'address_suggestion.dart';
+import 'package:image_picker/image_picker.dart';
 import 'booking_models.dart';
 
 final bookingRepositoryProvider = Provider((ref) => BookingRepository(ref.watch(dioProvider)));
@@ -61,15 +62,44 @@ class BookingRepository {
     return PricePreview.fromJson(_map(data));
   }
 
-  Future<Booking> createBooking({required String serviceId, required String addressId, required DateTime startsAt, String? notes, String? promoCode}) async {
-    final data = await _call('POST', '/users/bookings', data: {
-      'service_id': serviceId,
-      'address_id': addressId,
-      'starts_at': isoWithOffset(startsAt),
-      if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
-      if (promoCode != null) 'promo_code': promoCode,
-    });
-    return Booking.fromJson(_map(data));
+  Future<Booking> createBooking({
+    required String serviceId,
+    required String addressId,
+    required DateTime startsAt,
+    String? notes,
+    String? promoCode,
+    List<XFile> photos = const [],
+    bool photosConfirmed = false,
+  }) async {
+    final form = FormData();
+    form.fields.addAll([
+      MapEntry('service_id', serviceId),
+      MapEntry('address_id', addressId),
+      MapEntry('starts_at', isoWithOffset(startsAt)),
+      if (notes != null && notes.trim().isNotEmpty) MapEntry('notes', notes.trim()),
+      if (promoCode != null) MapEntry('promo_code', promoCode),
+      // The customer ticked "these photos are current, accurate and true".
+      if (photos.isNotEmpty) MapEntry('photos_confirmed', photosConfirmed ? '1' : '0'),
+    ]);
+    for (final p in photos) {
+      // Bytes work on phone and web alike.
+      form.files.add(MapEntry(
+        'photos[]',
+        MultipartFile.fromBytes(await p.readAsBytes(), filename: p.name.isEmpty ? 'photo.jpg' : p.name),
+      ));
+    }
+    try {
+      final res = await _dio.post<dynamic>(
+        '/users/bookings',
+        data: form,
+        // Photos take longer than a normal call on a slow connection.
+        options: Options(sendTimeout: const Duration(minutes: 2), receiveTimeout: const Duration(minutes: 2)),
+      );
+      final json = res.data;
+      return Booking.fromJson(_map(json is Map ? json['data'] : null));
+    } on DioException catch (e) {
+      throw ApiError.from(e);
+    }
   }
 
   /// scope: upcoming | cancelled | completed

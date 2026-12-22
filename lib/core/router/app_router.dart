@@ -87,8 +87,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/verified',
         builder: (context, _) => SuccessScreen(
-          title: 'Verification Successful',
-          subtitle: 'Proceed to login to your dashboard',
+          title: 'Email Verified Successfully',
+          subtitle: 'You can now sign in to your account.',
           onContinue: () => context.go('/login'),
         ),
       ),
@@ -115,7 +115,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/password-updated',
         builder: (context, _) => SuccessScreen(
-          title: 'Password Created Successful',
+          title: 'Password Updated Successfully',
           subtitle: 'Proceed to login to your dashboard',
           onContinue: () => context.go('/login'),
         ),
