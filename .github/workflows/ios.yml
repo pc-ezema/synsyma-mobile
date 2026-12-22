@@ -71,3 +71,4 @@ jobs:
         run: |
           export APP_STORE_CONNECT_PRIVATE_KEY="$(echo "$P8_BASE64" | base64 -d)"
           app-store-connect publish --path build/ios/ipa/*.ipa
+          

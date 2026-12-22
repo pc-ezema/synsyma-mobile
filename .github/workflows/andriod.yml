@@ -89,3 +89,4 @@ jobs:
       - name: Remove signing files
         if: always()
         run: rm -f android/app/upload-keystore.jks android/key.properties
+        
