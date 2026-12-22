@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show ImageFilter;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -113,10 +114,10 @@ class _PromoBannerStripState extends ConsumerState<PromoBannerStrip> {
 
     final many = list.length > 1;
 
-    // Banners come from the admin in different sizes, so the height follows the width (16:9)
-    // and the photo fills it, cropped a little if needed. Upload banners at 1600 x 900.
+    // The frame is a true 16:9, the shape of the artwork the admin uploads (1600 x 900), so a correct
+    // banner shows in full. Any other shape is shown whole on a blurred copy of itself, never cropped.
     return LayoutBuilder(builder: (context, box) {
-      final height = (box.maxWidth * 3 / 4).clamp(170.0, 260.0);
+      final height = (box.maxWidth * 9 / 16).clamp(150.0, 300.0);
       return Column(children: [
       SizedBox(
         height: height,
@@ -191,22 +192,35 @@ class _BannerCard extends StatelessWidget {
           child: InkWell(
             onTap: onTap,
             child: Stack(fit: StackFit.expand, children: [
-              if (hasImage)
+              if (hasImage) ...[
+                // Back layer: the same photo, blurred, filling the frame (only visible if the shape is not 16:9).
+                ImageFiltered(
+                  imageFilter: ImageFilter.blur(sigmaX: 24, sigmaY: 24, tileMode: TileMode.mirror),
+                  child: CachedNetworkImage(
+                    imageUrl: b.imageUrl!,
+                    fit: BoxFit.cover,
+                    memCacheWidth: 200, // tiny is enough once blurred
+                    placeholder: (_, __) => _fallback,
+                    errorWidget: (_, __, ___) => _fallback,
+                  ),
+                ),
+                // Front layer: the whole photo, never cropped.
                 CachedNetworkImage(
                   imageUrl: b.imageUrl!,
-                  fit: BoxFit.cover,
+                  fit: BoxFit.contain,
                   memCacheWidth: 900, // decode at banner size, not full size: faster and lighter
                   fadeInDuration: const Duration(milliseconds: 350),
                   fadeInCurve: Curves.easeOut,
-                  placeholder: (_, __) => _fallback, // the blue gradient shows while the photo loads
-                  errorWidget: (_, __, ___) => _fallback,
-                )
-              else
+                  placeholder: (_, __) => const SizedBox.shrink(),
+                  errorWidget: (_, __, ___) => const SizedBox.shrink(),
+                ),
+              ] else ...[
                 _fallback,
-              // Keeps the white text readable on any photo.
-              const DecoratedBox(
-                decoration: BoxDecoration(gradient: LinearGradient(colors: [Color(0x00000000), Color(0xB3000000)], begin: Alignment.topCenter, end: Alignment.bottomCenter)),
-              ),
+                // Keeps the white text readable on the plain blue background.
+                const DecoratedBox(
+                  decoration: BoxDecoration(gradient: LinearGradient(colors: [Color(0x00000000), Color(0x66000000)], begin: Alignment.topCenter, end: Alignment.bottomCenter)),
+                ),
+              ],
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
                 child: Column(mainAxisAlignment: MainAxisAlignment.end, crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -217,10 +231,13 @@ class _BannerCard extends StatelessWidget {
                       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8)),
                       child: Text('Use code ${b.promoCode}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.blueDark)),
                     ),
-                  Text(b.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Colors.white, height: 1.2)),
-                  if (b.subtitle != null) ...[
-                    const SizedBox(height: 3),
-                    Text(b.subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: Color(0xE6FFFFFF))),
+                  // A banner with a photo already carries its own words, so we do not print them again on top.
+                  if (!hasImage) ...[
+                    Text(b.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Colors.white, height: 1.2)),
+                    if (b.subtitle != null) ...[
+                      const SizedBox(height: 3),
+                      Text(b.subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: Color(0xE6FFFFFF))),
+                    ],
                   ],
                 ]),
               ),
