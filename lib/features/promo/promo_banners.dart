@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui' show ImageFilter;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -114,10 +113,9 @@ class _PromoBannerStripState extends ConsumerState<PromoBannerStrip> {
 
     final many = list.length > 1;
 
-    // The frame is a true 16:9, the shape of the artwork the admin uploads (1600 x 900), so a correct
-    // banner shows in full. Any other shape is shown whole on a blurred copy of itself, never cropped.
+    // A taller frame than the 16:9 artwork. The photo fills it, so a little is trimmed from the left and right.
     return LayoutBuilder(builder: (context, box) {
-      final height = (box.maxWidth * 9 / 16).clamp(150.0, 300.0);
+      final height = (box.maxWidth * 7 / 10).clamp(180.0, 340.0);
       return Column(children: [
         SizedBox(
           height: height,
@@ -192,29 +190,18 @@ class _BannerCard extends StatelessWidget {
           child: InkWell(
             onTap: onTap,
             child: Stack(fit: StackFit.expand, children: [
-              if (hasImage) ...[
-                // Back layer: the same photo, blurred, filling the frame (only visible if the shape is not 16:9).
-                ImageFiltered(
-                  imageFilter: ImageFilter.blur(sigmaX: 24, sigmaY: 24, tileMode: TileMode.mirror),
-                  child: CachedNetworkImage(
-                    imageUrl: b.imageUrl!,
-                    fit: BoxFit.cover,
-                    memCacheWidth: 200, // tiny is enough once blurred
-                    placeholder: (_, __) => _fallback,
-                    errorWidget: (_, __, ___) => _fallback,
-                  ),
-                ),
-                // Front layer: the whole photo, never cropped.
+              // One picture that fills the whole card.
+              if (hasImage)
                 CachedNetworkImage(
                   imageUrl: b.imageUrl!,
-                  fit: BoxFit.contain,
-                  memCacheWidth: 900, // decode at banner size, not full size: faster and lighter
+                  fit: BoxFit.cover,
+                  memCacheWidth: 1200, // sharp at this size without decoding the full file
                   fadeInDuration: const Duration(milliseconds: 350),
                   fadeInCurve: Curves.easeOut,
-                  placeholder: (_, __) => const SizedBox.shrink(),
-                  errorWidget: (_, __, ___) => const SizedBox.shrink(),
-                ),
-              ] else
+                  placeholder: (_, __) => _fallback,
+                  errorWidget: (_, __, ___) => _fallback,
+                )
+              else
                 _fallback,
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
