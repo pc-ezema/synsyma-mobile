@@ -36,7 +36,14 @@ class BiometricLogin {
 
   Future<bool> get enabled async => (await _storage.read(key: _enabledKey)) == '1';
 
-  /// True once the person tapped "Not now", so we stop asking.
+  /// True when biometric sign-in is on AND the saved login belongs to this account.
+  Future<bool> isEnabledFor(String email) async {
+    if (!await enabled) return false;
+    final saved = await _storage.read(key: _emailKey) as String?;
+    return saved?.toLowerCase() == email.toLowerCase();
+  }
+
+  /// True once the person tapped "Not now" or switched it off, so we stop asking.
   Future<bool> get declined async => (await _storage.read(key: _declinedKey)) == '1';
 
   Future<void> decline() => _storage.write(key: _declinedKey, value: '1');
@@ -60,11 +67,15 @@ class BiometricLogin {
   }
 
   /// Keeps the saved password in step when the person signs in with it normally.
+  /// A different email (another account, or a changed email) forgets the old login
+  /// instead of silently replacing it.
   Future<void> refreshIfEnabled(String email, String password) async {
-    if (await enabled) {
-      await _storage.write(key: _emailKey, value: email);
-      await _storage.write(key: _passwordKey, value: password);
+    if (!await enabled) return;
+    if (!await isEnabledFor(email)) {
+      await disable();
+      return;
     }
+    await _storage.write(key: _passwordKey, value: password);
   }
 
   /// Asks for the fingerprint, then returns the saved login. Null if cancelled or nothing saved.

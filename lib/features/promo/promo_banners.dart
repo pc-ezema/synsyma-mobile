@@ -119,53 +119,53 @@ class _PromoBannerStripState extends ConsumerState<PromoBannerStrip> {
     return LayoutBuilder(builder: (context, box) {
       final height = (box.maxWidth * 9 / 16).clamp(150.0, 300.0);
       return Column(children: [
-      SizedBox(
-        height: height,
-        // Hold the slideshow while a finger is down, then carry on.
-        child: Listener(
-          onPointerDown: (_) => _timer?.cancel(),
-          onPointerUp: (_) => _startTimer(),
-          onPointerCancel: (_) => _startTimer(),
-          child: PageView.builder(
-            controller: _controller,
-            itemCount: many ? null : 1, // null = endless loop
-            onPageChanged: (i) => setState(() => _index = i % list.length),
-            itemBuilder: (_, i) {
-              final b = list[i % list.length];
-              return AnimatedBuilder(
-                animation: _controller,
-                builder: (context, child) {
-                  // 0 when this banner is centred, 1 when it is a full page away.
-                  var away = 0.0;
-                  if (_controller.hasClients && _controller.position.haveDimensions) {
-                    away = ((_controller.page ?? _loopStart.toDouble()) - i).abs().clamp(0.0, 1.0);
-                  }
-                  return Opacity(
-                    opacity: 1 - 0.35 * away,
-                    child: Transform.scale(scale: 1 - 0.06 * away, child: child),
-                  );
-                },
-                child: _BannerCard(b: b, onTap: () => _open(b)),
-              );
-            },
+        SizedBox(
+          height: height,
+          // Hold the slideshow while a finger is down, then carry on.
+          child: Listener(
+            onPointerDown: (_) => _timer?.cancel(),
+            onPointerUp: (_) => _startTimer(),
+            onPointerCancel: (_) => _startTimer(),
+            child: PageView.builder(
+              controller: _controller,
+              itemCount: many ? null : 1, // null = endless loop
+              onPageChanged: (i) => setState(() => _index = i % list.length),
+              itemBuilder: (_, i) {
+                final b = list[i % list.length];
+                return AnimatedBuilder(
+                  animation: _controller,
+                  builder: (context, child) {
+                    // 0 when this banner is centred, 1 when it is a full page away.
+                    var away = 0.0;
+                    if (_controller.hasClients && _controller.position.haveDimensions) {
+                      away = ((_controller.page ?? _loopStart.toDouble()) - i).abs().clamp(0.0, 1.0);
+                    }
+                    return Opacity(
+                      opacity: 1 - 0.35 * away,
+                      child: Transform.scale(scale: 1 - 0.06 * away, child: child),
+                    );
+                  },
+                  child: _BannerCard(b: b, onTap: () => _open(b)),
+                );
+              },
+            ),
           ),
         ),
-      ),
-      if (many) ...[
-        const SizedBox(height: 10),
-        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          for (var i = 0; i < list.length; i++)
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 250),
-              curve: Curves.easeOutCubic,
-              margin: const EdgeInsets.symmetric(horizontal: 3),
-              width: i == _index ? 18 : 6,
-              height: 6,
-              decoration: BoxDecoration(color: i == _index ? AppColors.blueDark : const Color(0xFFC9CEDA), borderRadius: BorderRadius.circular(3)),
-            ),
-        ]),
-      ],
-    ]);
+        if (many) ...[
+          const SizedBox(height: 10),
+          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            for (var i = 0; i < list.length; i++)
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 250),
+                curve: Curves.easeOutCubic,
+                margin: const EdgeInsets.symmetric(horizontal: 3),
+                width: i == _index ? 18 : 6,
+                height: 6,
+                decoration: BoxDecoration(color: i == _index ? AppColors.blueDark : const Color(0xFFC9CEDA), borderRadius: BorderRadius.circular(3)),
+              ),
+          ]),
+        ],
+      ]);
     });
   }
 }
@@ -214,13 +214,8 @@ class _BannerCard extends StatelessWidget {
                   placeholder: (_, __) => const SizedBox.shrink(),
                   errorWidget: (_, __, ___) => const SizedBox.shrink(),
                 ),
-              ] else ...[
+              ] else
                 _fallback,
-                // Keeps the white text readable on the plain blue background.
-                const DecoratedBox(
-                  decoration: BoxDecoration(gradient: LinearGradient(colors: [Color(0x00000000), Color(0x66000000)], begin: Alignment.topCenter, end: Alignment.bottomCenter)),
-                ),
-              ],
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
                 child: Column(mainAxisAlignment: MainAxisAlignment.end, crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -231,14 +226,16 @@ class _BannerCard extends StatelessWidget {
                       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8)),
                       child: Text('Use code ${b.promoCode}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.blueDark)),
                     ),
-                  // A banner with a photo already carries its own words, so we do not print them again on top.
-                  if (!hasImage) ...[
-                    Text(b.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Colors.white, height: 1.2)),
-                    if (b.subtitle != null) ...[
-                      const SizedBox(height: 3),
-                      Text(b.subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: Color(0xE6FFFFFF))),
-                    ],
-                  ],
+                  // White text on a red label stays readable on any image.
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(color: const Color(0xFFD32F2F), borderRadius: BorderRadius.circular(8)),
+                    child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(b.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white, height: 1.2)),
+                      if (b.subtitle != null)
+                        Text(b.subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: Colors.white)),
+                    ]),
+                  ),
                 ]),
               ),
             ]),

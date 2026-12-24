@@ -9,6 +9,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/sub_page.dart';
 import '../../core/widgets/user_avatar.dart';
 import '../auth/auth_controller.dart';
+import '../auth/biometric_switch_tile.dart';
 import '../home/main_tab.dart';
 import 'profile_controller.dart';
 import 'user_profile.dart';
@@ -255,6 +256,7 @@ class _ProfileBodyState extends ConsumerState<_ProfileBody> {
                 title: 'Update Password',
                 onTap: () => context.push('/profile/password'),
               ),
+              BiometricSwitchTile(email: p.email),
               _Row(
                 icon: Icons.location_on_outlined,
                 title: 'My addresses',
@@ -281,11 +283,11 @@ class _ProfileBodyState extends ConsumerState<_ProfileBody> {
                 onTap: () => _openSite('privacy.html'),
               ),
               if (Env.name == 'local' || Env.name == 'dev')
-              _Row(
-                icon: Icons.bug_report_outlined,
-                title: 'Push debug',
-                onTap: () => showPushDebug(context),
-              ),
+                _Row(
+                  icon: Icons.bug_report_outlined,
+                  title: 'Push debug',
+                  onTap: () => showPushDebug(context),
+                ),
             ]),
             const SizedBox(height: 18),
             _Card(children: [
