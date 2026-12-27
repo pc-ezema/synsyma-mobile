@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show ImageFilter;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -90,7 +91,8 @@ class _PromoBannerStripState extends ConsumerState<PromoBannerStrip> {
 
   Future<void> _open(PromoBanner b) async {
     if (b.linkType == 'service' && b.linkValue != null) {
-      await context.push('/service/${b.linkValue}');
+      // ?only=1: open on just the package the banner offers (e.g. the discounted Regular one).
+      await context.push('/service/${b.linkValue}?only=1');
       return;
     }
     if (b.linkType == 'category' && b.linkValue != null) {
@@ -113,57 +115,58 @@ class _PromoBannerStripState extends ConsumerState<PromoBannerStrip> {
 
     final many = list.length > 1;
 
-    // A taller frame than the 16:9 artwork. The photo fills it, so a little is trimmed from the left and right.
+    // The frame is a true 16:9, the shape of the artwork the admin uploads (1600 x 900), so a correct
+    // banner shows in full. Any other shape is shown whole on a blurred copy of itself, never cropped.
     return LayoutBuilder(builder: (context, box) {
-      final height = (box.maxWidth * 7 / 10).clamp(180.0, 340.0);
+      final height = (box.maxWidth * 9 / 16).clamp(150.0, 300.0);
       return Column(children: [
-        SizedBox(
-          height: height,
-          // Hold the slideshow while a finger is down, then carry on.
-          child: Listener(
-            onPointerDown: (_) => _timer?.cancel(),
-            onPointerUp: (_) => _startTimer(),
-            onPointerCancel: (_) => _startTimer(),
-            child: PageView.builder(
-              controller: _controller,
-              itemCount: many ? null : 1, // null = endless loop
-              onPageChanged: (i) => setState(() => _index = i % list.length),
-              itemBuilder: (_, i) {
-                final b = list[i % list.length];
-                return AnimatedBuilder(
-                  animation: _controller,
-                  builder: (context, child) {
-                    // 0 when this banner is centred, 1 when it is a full page away.
-                    var away = 0.0;
-                    if (_controller.hasClients && _controller.position.haveDimensions) {
-                      away = ((_controller.page ?? _loopStart.toDouble()) - i).abs().clamp(0.0, 1.0);
-                    }
-                    return Opacity(
-                      opacity: 1 - 0.35 * away,
-                      child: Transform.scale(scale: 1 - 0.06 * away, child: child),
-                    );
-                  },
-                  child: _BannerCard(b: b, onTap: () => _open(b)),
-                );
-              },
-            ),
+      SizedBox(
+        height: height,
+        // Hold the slideshow while a finger is down, then carry on.
+        child: Listener(
+          onPointerDown: (_) => _timer?.cancel(),
+          onPointerUp: (_) => _startTimer(),
+          onPointerCancel: (_) => _startTimer(),
+          child: PageView.builder(
+            controller: _controller,
+            itemCount: many ? null : 1, // null = endless loop
+            onPageChanged: (i) => setState(() => _index = i % list.length),
+            itemBuilder: (_, i) {
+              final b = list[i % list.length];
+              return AnimatedBuilder(
+                animation: _controller,
+                builder: (context, child) {
+                  // 0 when this banner is centred, 1 when it is a full page away.
+                  var away = 0.0;
+                  if (_controller.hasClients && _controller.position.haveDimensions) {
+                    away = ((_controller.page ?? _loopStart.toDouble()) - i).abs().clamp(0.0, 1.0);
+                  }
+                  return Opacity(
+                    opacity: 1 - 0.35 * away,
+                    child: Transform.scale(scale: 1 - 0.06 * away, child: child),
+                  );
+                },
+                child: _BannerCard(b: b, onTap: () => _open(b)),
+              );
+            },
           ),
         ),
-        if (many) ...[
-          const SizedBox(height: 10),
-          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            for (var i = 0; i < list.length; i++)
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 250),
-                curve: Curves.easeOutCubic,
-                margin: const EdgeInsets.symmetric(horizontal: 3),
-                width: i == _index ? 18 : 6,
-                height: 6,
-                decoration: BoxDecoration(color: i == _index ? AppColors.blueDark : const Color(0xFFC9CEDA), borderRadius: BorderRadius.circular(3)),
-              ),
-          ]),
-        ],
-      ]);
+      ),
+      if (many) ...[
+        const SizedBox(height: 10),
+        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          for (var i = 0; i < list.length; i++)
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 250),
+              curve: Curves.easeOutCubic,
+              margin: const EdgeInsets.symmetric(horizontal: 3),
+              width: i == _index ? 18 : 6,
+              height: 6,
+              decoration: BoxDecoration(color: i == _index ? AppColors.blueDark : const Color(0xFFC9CEDA), borderRadius: BorderRadius.circular(3)),
+            ),
+        ]),
+      ],
+    ]);
     });
   }
 }
@@ -190,19 +193,35 @@ class _BannerCard extends StatelessWidget {
           child: InkWell(
             onTap: onTap,
             child: Stack(fit: StackFit.expand, children: [
-              // One picture that fills the whole card.
-              if (hasImage)
+              if (hasImage) ...[
+                // Back layer: the same photo, blurred, filling the frame (only visible if the shape is not 16:9).
+                ImageFiltered(
+                  imageFilter: ImageFilter.blur(sigmaX: 24, sigmaY: 24, tileMode: TileMode.mirror),
+                  child: CachedNetworkImage(
+                    imageUrl: b.imageUrl!,
+                    fit: BoxFit.cover,
+                    memCacheWidth: 200, // tiny is enough once blurred
+                    placeholder: (_, __) => _fallback,
+                    errorWidget: (_, __, ___) => _fallback,
+                  ),
+                ),
+                // Front layer: the whole photo, never cropped.
                 CachedNetworkImage(
                   imageUrl: b.imageUrl!,
-                  fit: BoxFit.cover,
-                  memCacheWidth: 1200, // sharp at this size without decoding the full file
+                  fit: BoxFit.contain,
+                  memCacheWidth: 900, // decode at banner size, not full size: faster and lighter
                   fadeInDuration: const Duration(milliseconds: 350),
                   fadeInCurve: Curves.easeOut,
-                  placeholder: (_, __) => _fallback,
-                  errorWidget: (_, __, ___) => _fallback,
-                )
-              else
+                  placeholder: (_, __) => const SizedBox.shrink(),
+                  errorWidget: (_, __, ___) => const SizedBox.shrink(),
+                ),
+              ] else ...[
                 _fallback,
+                // Keeps the white text readable on the plain blue background.
+                const DecoratedBox(
+                  decoration: BoxDecoration(gradient: LinearGradient(colors: [Color(0x00000000), Color(0x66000000)], begin: Alignment.topCenter, end: Alignment.bottomCenter)),
+                ),
+              ],
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
                 child: Column(mainAxisAlignment: MainAxisAlignment.end, crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -213,16 +232,14 @@ class _BannerCard extends StatelessWidget {
                       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8)),
                       child: Text('Use code ${b.promoCode}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.blueDark)),
                     ),
-                  // White text on a red label stays readable on any image.
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    decoration: BoxDecoration(color: const Color(0xFFD32F2F), borderRadius: BorderRadius.circular(8)),
-                    child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(b.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white, height: 1.2)),
-                      if (b.subtitle != null)
-                        Text(b.subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: Colors.white)),
-                    ]),
-                  ),
+                  // A banner with a photo already carries its own words, so we do not print them again on top.
+                  if (!hasImage) ...[
+                    Text(b.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Colors.white, height: 1.2)),
+                    if (b.subtitle != null) ...[
+                      const SizedBox(height: 3),
+                      Text(b.subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: Color(0xE6FFFFFF))),
+                    ],
+                  ],
                 ]),
               ),
             ]),

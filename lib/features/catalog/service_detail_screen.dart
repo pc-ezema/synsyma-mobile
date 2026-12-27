@@ -25,6 +25,9 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final async = ref.watch(serviceProvider(widget.id));
+    // A promo banner opens this screen with ?only=1: show just the package the banner is about
+    // (for example the discounted Regular one), not the full-price Premium next to it.
+    final onlyLinked = GoRouterState.of(context).uri.queryParameters['only'] == '1';
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -44,15 +47,20 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
             ),
           ]),
         ),
-        data: _content,
+        data: (s) => _content(s, onlyLinked),
       ),
     );
   }
 
-  Widget _content(ServiceCard s) {
-    final selected = s.options.firstWhere(
-      (o) => o.id == _selectedId,
-      orElse: () => s.options.isNotEmpty ? s.options.first : const ServiceOption(id: '', priceLabel: ''),
+  Widget _content(ServiceCard s, bool onlyLinked) {
+    // The package we were opened for, if it is one of this service's options.
+    final linked = s.options.where((o) => o.id == widget.id).toList();
+    final options = onlyLinked && linked.isNotEmpty ? linked : s.options;
+    // Start on the package that was asked for (a Regular banner opens on Regular), not always the first.
+    final wanted = _selectedId ?? widget.id;
+    final selected = options.firstWhere(
+      (o) => o.id == wanted,
+      orElse: () => options.isNotEmpty ? options.first : const ServiceOption(id: '', priceLabel: ''),
     );
     final hasDescription = (s.description ?? '').trim().isNotEmpty;
     final long = (s.description ?? '').length > 140;
@@ -96,13 +104,13 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
                         ),
                     ],
                     const SizedBox(height: 22),
-                    Text(s.options.length > 1 ? 'Choose a package' : 'Price', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.navy)),
+                    Text(options.length > 1 ? 'Choose a package' : 'Price', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.navy)),
                     const SizedBox(height: 10),
-                    for (final o in s.options)
+                    for (final o in options)
                       _OptionCard(
                         option: o,
                         name: s.name,
-                        selectable: s.options.length > 1,
+                        selectable: options.length > 1,
                         selected: o.id == selected.id,
                         onTap: () => setState(() => _selectedId = o.id),
                       ),
