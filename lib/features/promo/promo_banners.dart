@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui' show ImageFilter;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -115,10 +114,9 @@ class _PromoBannerStripState extends ConsumerState<PromoBannerStrip> {
 
     final many = list.length > 1;
 
-    // The frame is a true 16:9, the shape of the artwork the admin uploads (1600 x 900), so a correct
-    // banner shows in full. Any other shape is shown whole on a blurred copy of itself, never cropped.
+    // The height follows the width and the photo fills the frame, cropped a little if needed.
     return LayoutBuilder(builder: (context, box) {
-      final height = (box.maxWidth * 9 / 16).clamp(150.0, 300.0);
+      final height = (box.maxWidth * 3 / 4).clamp(170.0, 260.0);
       return Column(children: [
       SizedBox(
         height: height,
@@ -193,29 +191,17 @@ class _BannerCard extends StatelessWidget {
           child: InkWell(
             onTap: onTap,
             child: Stack(fit: StackFit.expand, children: [
-              if (hasImage) ...[
-                // Back layer: the same photo, blurred, filling the frame (only visible if the shape is not 16:9).
-                ImageFiltered(
-                  imageFilter: ImageFilter.blur(sigmaX: 24, sigmaY: 24, tileMode: TileMode.mirror),
-                  child: CachedNetworkImage(
-                    imageUrl: b.imageUrl!,
-                    fit: BoxFit.cover,
-                    memCacheWidth: 200, // tiny is enough once blurred
-                    placeholder: (_, __) => _fallback,
-                    errorWidget: (_, __, ___) => _fallback,
-                  ),
-                ),
-                // Front layer: the whole photo, never cropped.
+              if (hasImage)
                 CachedNetworkImage(
                   imageUrl: b.imageUrl!,
-                  fit: BoxFit.contain,
+                  fit: BoxFit.cover,
                   memCacheWidth: 900, // decode at banner size, not full size: faster and lighter
                   fadeInDuration: const Duration(milliseconds: 350),
                   fadeInCurve: Curves.easeOut,
-                  placeholder: (_, __) => const SizedBox.shrink(),
-                  errorWidget: (_, __, ___) => const SizedBox.shrink(),
-                ),
-              ] else ...[
+                  placeholder: (_, __) => _fallback, // the blue gradient shows while the photo loads
+                  errorWidget: (_, __, ___) => _fallback,
+                )
+              else ...[
                 _fallback,
                 // Keeps the white text readable on the plain blue background.
                 const DecoratedBox(
