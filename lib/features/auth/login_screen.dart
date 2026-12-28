@@ -1,8 +1,10 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:local_auth/local_auth.dart';
 import '../../core/network/api_client.dart';
 import '../../core/network/api_error.dart';
 import '../../core/theme/app_theme.dart';
@@ -32,7 +34,20 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   bool _loading = false;
   String? _lastName; // shown as "Welcome Back, <name>" for returning people
   String? _lastPhotoUrl;
-  bool _bioReady = false; // fingerprint sign-in is available and switched on
+  bool _bioReady = false; // biometric sign-in is available and switched on
+  Set<BiometricType> _bioTypes = {}; // what this phone really has: face, fingerprint
+
+  // What to call it, from what the phone reports. iPhone: Face ID or Touch ID. Android: face or fingerprint.
+  bool get _isIos => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+  bool get _hasFace => _bioTypes.contains(BiometricType.face);
+  bool get _hasFinger => _bioTypes.contains(BiometricType.fingerprint);
+  String get _bioName {
+    if (_isIos) return _hasFace ? 'Face ID' : (_hasFinger ? 'Touch ID' : 'Face ID or Touch ID');
+    if (_hasFace && !_hasFinger) return 'face unlock';
+    if (_hasFinger && !_hasFace) return 'fingerprint';
+    return 'fingerprint or face unlock';
+  }
+  IconData get _bioIcon => (_hasFace && !_hasFinger) || (_isIos && _hasFace) ? Icons.face_unlock_outlined : Icons.fingerprint_rounded;
 
   @override
   void initState() {
@@ -47,9 +62,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final savedEmail = await storage.read(key: _rememberedEmailKey);
     final bio = ref.read(biometricLoginProvider);
     final bioReady = await bio.available && await bio.enabled;
+    var types = <BiometricType>{};
+    if (!kIsWeb) {
+      try {
+        types = (await LocalAuthentication().getAvailableBiometrics()).toSet();
+      } catch (_) {}
+    }
     if (!mounted) return;
     setState(() {
       _bioReady = bioReady;
+      _bioTypes = types;
       if (name != null && name.isNotEmpty) _lastName = name;
       if (photo != null && photo.isNotEmpty) _lastPhotoUrl = photo;
       // Don't overwrite anything the person has already started typing or autofilled.
@@ -125,14 +147,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Icon(Icons.fingerprint_rounded, size: 52, color: AppColors.blueDark),
+            Icon(_bioIcon, size: 52, color: AppColors.blueDark),
             const SizedBox(height: 12),
             const Text('Sign in faster?', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Colors.black)),
             const SizedBox(height: 8),
-            const Text(
-              'Use your fingerprint or face next time instead of typing your password.',
+            Text(
+              'Use $_bioName next time instead of typing your password. You can change this any time in your Profile.',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 14, color: Color(0xFF6B7280)),
+              style: const TextStyle(fontSize: 14, height: 1.4, color: Color(0xFF6B7280)),
             ),
             const SizedBox(height: 24),
             Row(children: [
@@ -173,7 +195,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       if (yes == false) await bio.decline(); // an explicit "Not now": do not ask again
       return false;
     }
-    return bio.confirm('Confirm it is you to turn on fingerprint sign-in');
+    return bio.confirm('Confirm it is you to turn on $_bioName sign-in');
   }
 
   Future<void> _biometricSignIn() async {
@@ -192,7 +214,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       } else {
         // Most often the password was changed somewhere else. Signing in with the new
         // password below updates what the fingerprint uses.
-        setState(() => _banner = '${e.message} If you changed your password, sign in with it once to update fingerprint sign-in.');
+        setState(() => _banner = '${e.message} If you changed your password, sign in with it once to update $_bioName sign-in.');
       }
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -278,8 +300,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           const SizedBox(height: 12),
           OutlinedButton.icon(
             onPressed: _loading ? null : _biometricSignIn,
-            icon: const Icon(Icons.fingerprint_rounded, size: 22),
-            label: const Text('Sign in with fingerprint'),
+            icon: Icon(_bioIcon, size: 22),
+            label: Text('Sign in with $_bioName'),
             style: OutlinedButton.styleFrom(
               minimumSize: const Size.fromHeight(50),
               foregroundColor: AppColors.blueDark,
